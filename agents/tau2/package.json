@@ -1,0 +1,17 @@
+{
+  "name": "azutaku-agent-tau2",
+  "version": "0.1.0",
+  "description": "azutaku Agent for tau2-bench on AgentBeats",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "@a2a-js/sdk": "0.3.14",
+    "@anthropic-ai/sdk": "1.22.0",
+    "express": "5.3.0"
+  },
+  "private": true,
+  "license": "MIT"
+}

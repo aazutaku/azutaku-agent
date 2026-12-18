@@ -1,0 +1,57 @@
+# agents/ の下のエージェントごとに Docker イメージを作り、ghcr.io に置く
+# main に push すると、変わったエージェントだけ latest を作り直す
+# <フォルダ名>-v1.2.3 のタグを付けると、そのエージェントの 1.2.3 を作る
+name: publish
+
+on:
+  push:
+    branches: [main]
+    paths: ['agents/**']
+    tags: ['*-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: 作るエージェントと版を決める
+        id: plan
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag="${GITHUB_REF#refs/tags/}"
+            echo "list=${tag%-v*}" >> "$GITHUB_OUTPUT"
+            echo "version=${tag##*-v}" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "list=$(ls agents | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+          else
+            echo "list=$(git diff --name-only HEAD~1 HEAD -- agents | cut -d/ -f2 | sort -u | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 作って置く
+        env:
+          LIST: ${{ steps.plan.outputs.list }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for name in $LIST; do
+            [ -f "agents/$name/Dockerfile" ] || continue
+            image="$repo/$name"
+            tags="-t $image:sha-${GITHUB_SHA::7}"
+            if [ -n "$VERSION" ]; then tags="$tags -t $image:$VERSION"; else tags="$tags -t $image:latest"; fi
+            docker build --platform linux/amd64 $tags "agents/$name"
+            docker push --all-tags "$image"
+          done
