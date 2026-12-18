@@ -1,0 +1,37 @@
+{
+  manifest_version: "0.1.0",
+
+  // 動かす人から受け取る設定。API キーは秘密として扱う
+  config_schema: {
+    type: "object",
+    properties: {
+      anthropic_api_key: { type: "string", secret: true },
+    },
+    required: ["anthropic_api_key"],
+    additionalProperties: false,
+  },
+
+  slots: {
+    proxy: { kind: "a2a", optional: true },
+  },
+
+  program: {
+    image: "ghcr.io/aazutaku/azutaku-agent/tau2:0.1.0",
+    entrypoint: "node src/server.js --host 0.0.0.0 --port 9009",
+    env: {
+      ANTHROPIC_API_KEY: "${config.anthropic_api_key}",
+      AGENT_MODEL: "claude-haiku-5-5",
+    },
+    network: {
+      endpoints: [
+        { name: "a2a_endpoint", port: 9009 },
+      ],
+    },
+  },
+
+  provides: {
+    a2a: { kind: "a2a", endpoint: "a2a_endpoint" },
+  },
+
+  exports: { a2a: "a2a" },
+}
